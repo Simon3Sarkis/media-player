@@ -1,0 +1,14 @@
+Media Player uses the following third-party software.
+
+mpv (playback engine, in the "mpv" folder)
+  https://mpv.io  -  source code: https://github.com/mpv-player/mpv
+  Licensed under the GNU General Public License, version 2 or later.
+  This Windows build (shinchiro) also contains FFmpeg, libplacebo, libass and other libraries,
+  each under its own license (GPL/LGPL/BSD/MIT). Build scripts and sources:
+  https://github.com/shinchiro/mpv-winbuild-cmake
+
+.NET runtime and WPF
+  https://github.com/dotnet  -  Licensed under the MIT License.
+
+RTX Video Super Resolution and RTX Video HDR are features of the NVIDIA graphics driver.
+DTS and Dolby are trademarks of their respective owners.

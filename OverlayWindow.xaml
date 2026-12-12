@@ -1,0 +1,527 @@
+<Window x:Class="ReelPlayer.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ReelPlayer"
+        WindowStyle="None" AllowsTransparency="True" Background="#01000000"
+        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        AllowDrop="True" Focusable="False"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="White"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid x:Name="Root">
+
+        <!-- Catches clicks on the video itself -->
+        <Border x:Name="ClickSurface" Background="Transparent"/>
+
+        <!-- Nothing loaded yet -->
+        <ScrollViewer x:Name="EmptyState" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel VerticalAlignment="Center" Margin="24,32">
+        <StackPanel HorizontalAlignment="Center" MaxWidth="480">
+            <Image Source="/Assets/MediaPlayer-256.png" Width="72" Height="72" HorizontalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock Text="Drop a video here" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,0"/>
+            <TextBlock x:Name="EmptySubtitle" Text="MKV, MP4 and more, with DTS audio and RTX Video Super Resolution"
+                       Foreground="{StaticResource SubtleText}" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" Margin="0,6,0,0"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,0">
+                <Button x:Name="OpenButton" Style="{StaticResource AccentButton}" Click="OpenButton_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8E5;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="Open file" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="SettingsButton_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+            <!-- Recently played: filled in by code -->
+            <StackPanel x:Name="RecentSection" Margin="0,44,0,0" HorizontalAlignment="Center" MaxWidth="976" Visibility="Collapsed">
+                <Grid Margin="8,0,8,8">
+                    <TextBlock Text="RECENTLY PLAYED" Style="{StaticResource SectionHeader}" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Padding="10,3" FontSize="12"
+                            Content="Clear list" Click="ClearRecent_Click"/>
+                </Grid>
+                <WrapPanel x:Name="RecentList"/>
+            </StackPanel>
+        </StackPanel>
+        </ScrollViewer>
+
+        <!-- Player chrome: fades out while watching -->
+        <Grid x:Name="Chrome" Visibility="Hidden" Opacity="0">
+            <Border VerticalAlignment="Top" Height="150" IsHitTestVisible="False">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#A6000000" Offset="0"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <!-- Title and status chips -->
+            <Grid VerticalAlignment="Top" Margin="28,20,24,0" IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,4,24,0">
+                    <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PlaylistText" FontSize="13" Foreground="{StaticResource SubtleText}" Margin="0,2,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <Border x:Name="VideoChip" Style="{StaticResource Chip}" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="VideoChipIcon" Text="&#xE7F4;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="VideoChipText" FontSize="13" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="AudioChip" Style="{StaticResource Chip}" Margin="0,6,0,0" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="AudioChipIcon" Text="&#xE7F5;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="AudioChipText" FontSize="13" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Transport controls: Movies & TV style black bar -->
+            <Grid x:Name="BottomBar" VerticalAlignment="Bottom" Background="Black">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="4,8,4,0">
+                    <local:ThinSlider x:Name="SeekBar" Height="34" HollowThumb="True" FillBrush="#8C8C8C" TrackBrush="#474747"/>
+                    <Canvas IsHitTestVisible="False" ClipToBounds="False">
+                        <Border x:Name="HoverTip" Style="{StaticResource Chip}" Canvas.Top="-34" Visibility="Collapsed" Padding="10,3">
+                            <StackPanel>
+                                <Border x:Name="HoverPreview" Width="224" Height="126" CornerRadius="4" Margin="-6,4,-6,6" Background="#26FFFFFF"
+                                        Visibility="Collapsed" ClipToBounds="True">
+                                    <Image x:Name="HoverPreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Border>
+                                <TextBlock x:Name="HoverTipText" FontSize="13" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </Canvas>
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="16,-4,16,0" IsHitTestVisible="False">
+                    <TextBlock x:Name="PositionText" Text="0:00" FontSize="12" Foreground="#E6FFFFFF"/>
+                    <TextBlock x:Name="DurationText" Text="0:00" FontSize="12" Foreground="#E6FFFFFF" HorizontalAlignment="Right"/>
+                </Grid>
+
+                <Grid Grid.Row="2" Margin="16,4,16,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="VolumeButton" Style="{StaticResource BarButton}" Content="&#xE995;" ToolTip="Volume" Click="VolumeButton_Click"/>
+                        <Button x:Name="TracksButton" Style="{StaticResource BarButton}" ToolTip="Audio and subtitles (A / S)" Click="TracksButton_Click">
+                            <!-- speech bubble with two lines, like Movies & TV -->
+                            <Path Width="20" Height="18" Stroke="White" StrokeThickness="1.3" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Data="M1.5,1.5 H18.5 V12.5 H7.5 L4,16 V12.5 H1.5 Z M5,5.5 H15 M5,9 H12"/>
+                        </Button>
+                        <Button x:Name="ChaptersButton" Style="{StaticResource BarButton}" Content="&#xE8FD;" ToolTip="Chapters (Page Up / Page Down)" Click="ChaptersButton_Click" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PrevButton" Style="{StaticResource BarButton}" Content="&#xE892;" FontSize="16" ToolTip="Previous video (P)" Click="Prev_Click" Visibility="Collapsed"/>
+                        <Button Style="{StaticResource BarButton}" Content="&#xED3C;" FontSize="22" ToolTip="Back 10 seconds (J)" Click="Back_Click"/>
+                        <Button x:Name="PlayButton" Style="{StaticResource BarButton}" Content="&#xE768;" FontSize="20" Click="Play_Click"/>
+                        <Button Style="{StaticResource BarButton}" Content="&#xED3D;" FontSize="22" ToolTip="Forward 30 seconds (L)" Click="Forward_Click"/>
+                        <Button x:Name="NextButton" Style="{StaticResource BarButton}" Content="&#xE893;" FontSize="16" ToolTip="Next video (N)" Click="Next_Click" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="MiniButton" Style="{StaticResource BarButton}" ToolTip="Mini player, always on top (I)" Click="MiniButton_Click">
+                            <!-- window with a small picture in the corner -->
+                            <Path Width="20" Height="16" Stroke="White" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                  Data="M1,1 H19 V15 H1 Z M10.5,8.5 H16.5 V12.5 H10.5 Z"/>
+                        </Button>
+                        <Button x:Name="FullscreenButton" Style="{StaticResource BarButton}" Content="&#xE740;" ToolTip="Full screen (F)" Click="Fullscreen_Click"/>
+                        <Button x:Name="MoreButton" Style="{StaticResource BarButton}" Content="&#xE712;" ToolTip="More options" Click="MoreButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Volume flyout, above the volume button -->
+        <Border x:Name="VolumeFlyout" Style="{StaticResource Panel}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                Margin="12,0,0,118" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Margin="2,0">
+                <Button x:Name="MuteButton" Style="{StaticResource BarButton}" Content="&#xE995;" ToolTip="Mute (M)" Click="Mute_Click"/>
+                <local:ThinSlider x:Name="VolumeBar" Width="180" Height="34" Maximum="100" Margin="4,0" HollowThumb="True"/>
+                <TextBlock x:Name="VolumeText" Text="100" FontSize="15" MinWidth="34" TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,10,0"/>
+            </StackPanel>
+        </Border>
+        <!-- Audio & subtitles -->
+        <Border x:Name="TracksPanel" Style="{StaticResource Panel}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                Margin="12,0,0,118" Width="380" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="TracksList"/>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Settings (tabbed) -->
+        <Border x:Name="SettingsPanel" Style="{StaticResource Panel}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,12,118" Width="440" Visibility="Collapsed">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Top" Margin="8,6,8,2">
+                    <RadioButton x:Name="TabVideo" Style="{StaticResource ChipRadio}" GroupName="settingsTab" Content="Video" IsChecked="True" Click="SettingsTab_Click"/>
+                    <RadioButton x:Name="TabAudio" Style="{StaticResource ChipRadio}" GroupName="settingsTab" Content="Audio" Click="SettingsTab_Click"/>
+                    <RadioButton x:Name="TabSubtitles" Style="{StaticResource ChipRadio}" GroupName="settingsTab" Content="Subtitles" Click="SettingsTab_Click"/>
+                    <RadioButton x:Name="TabPlayback" Style="{StaticResource ChipRadio}" GroupName="settingsTab" Content="Playback" Click="SettingsTab_Click"/>
+                    <RadioButton x:Name="TabAbout" Style="{StaticResource ChipRadio}" GroupName="settingsTab" Content="About" Click="SettingsTab_Click"/>
+                </WrapPanel>
+                <Border DockPanel.Dock="Top" Height="1" Background="#1FFFFFFF" Margin="0,4,0,0"/>
+                <ScrollViewer x:Name="SettingsScroller" VerticalScrollBarVisibility="Auto">
+                    <Grid Margin="8,12,8,8">
+
+                        <!-- VIDEO -->
+                        <StackPanel x:Name="VideoTab">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="RTX Video Super Resolution" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="VsrHint" Style="{StaticResource Hint}"
+                                               Text="AI upscaling on your NVIDIA GPU, up to your display's resolution. Also switch on Super Resolution under RTX Video Enhancement in the NVIDIA App."/>
+                                </StackPanel>
+                                <CheckBox x:Name="VsrToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="VsrToggle_Click"/>
+                            </Grid>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="RTX Video HDR" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="HdrHint" Style="{StaticResource Hint}"
+                                               Text="Turns SDR video into HDR. Needs an HDR display with HDR switched on in Windows."/>
+                                </StackPanel>
+                                <CheckBox x:Name="HdrToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="HdrToggle_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="VideoStatusText" Style="{StaticResource Hint}" Foreground="{StaticResource AccentBrush}" Margin="0,12,0,0"/>
+                        </StackPanel>
+
+                        <!-- AUDIO -->
+                        <StackPanel x:Name="AudioTab" Visibility="Collapsed">
+                            <TextBlock Text="Preferred audio language" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Button x:Name="AudioLangButton" Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Stretch" Padding="12,8" Click="AudioLangButton_Click">
+                                <Grid>
+                                    <TextBlock x:Name="AudioLangText"/>
+                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Border x:Name="AudioLangHost" Visibility="Collapsed" Margin="0,6,0,0" CornerRadius="6" Background="#14FFFFFF" MaxHeight="240">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="AudioLangList"/></ScrollViewer>
+                            </Border>
+                            <TextBlock Style="{StaticResource Hint}" Text="Picked automatically when a video has several audio tracks. Applies from the next video you open." Margin="0,6,0,16"/>
+                            <TextBlock Text="Output device" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <StackPanel x:Name="AudioDeviceList" Margin="-8,0"/>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Bitstream to receiver (passthrough)" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Sends DTS, DTS-HD MA, DTS:X, Dolby Digital, TrueHD and Atmos untouched over HDMI or optical, for an AV receiver or soundbar to decode. While on, Media Player takes exclusive use of the audio device and you set volume on the receiver. Leave off to decode on this PC (works with any speakers or headphones)."/>
+                                </StackPanel>
+                                <CheckBox x:Name="PassthroughToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="PassthroughToggle_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="AudioStatusText" Style="{StaticResource Hint}" Foreground="{StaticResource AccentBrush}" Margin="0,12,0,0"/>
+
+                            <Border Height="1" Background="#1FFFFFFF" Margin="0,16"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Night mode" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Evens out the volume: quiet voices get louder and explosions get softer, so you don't have to keep reaching for the volume late at night."/>
+                                </StackPanel>
+                                <CheckBox x:Name="NightToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="SoundEffect_Click"/>
+                            </Grid>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Dialogue boost" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Makes speech clearer by turning up the centre channel, where films put the dialogue. Strongest on 5.1 and 7.1 soundtracks."/>
+                                </StackPanel>
+                                <CheckBox x:Name="DialogueToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="SoundEffect_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="SoundEffectsNote" Style="{StaticResource Hint}" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,0" Visibility="Collapsed"/>
+
+                            <TextBlock Text="Audio sync" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Content="− 50 ms" Click="AudioEarlier_Click" ToolTip="Play the sound earlier (Shift+Z)"/>
+                                <TextBlock x:Name="AudioDelayText" Text="0 ms" MinWidth="80" TextAlignment="Center" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Content="+ 50 ms" Click="AudioLater_Click" ToolTip="Play the sound later (Shift+X)"/>
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="8,0,0,0" Content="Reset" Click="AudioDelayReset_Click"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="For lips and voices that don't match, e.g. with Bluetooth headphones. Saved per video."/>
+                        </StackPanel>
+
+                        <!-- SUBTITLES -->
+                        <StackPanel x:Name="SubtitlesTab" Visibility="Collapsed">
+                            <TextBlock Text="Turn subtitles on" FontWeight="SemiBold"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <RadioButton x:Name="SubModeAuto" Style="{StaticResource ChipRadio}" GroupName="subMode" Content="As the video suggests" Tag="auto" Click="SubMode_Click"/>
+                                <RadioButton x:Name="SubModeForeign" Style="{StaticResource ChipRadio}" GroupName="subMode" Content="Only for foreign dialogue" Tag="foreign" Click="SubMode_Click"/>
+                                <RadioButton x:Name="SubModeAlways" Style="{StaticResource ChipRadio}" GroupName="subMode" Content="Always" Tag="always" Click="SubMode_Click"/>
+                                <RadioButton x:Name="SubModeOff" Style="{StaticResource ChipRadio}" GroupName="subMode" Content="Off" Tag="off" Click="SubMode_Click"/>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Only for foreign dialogue: full subtitles when the audio isn't in your subtitle language, otherwise just the forced ones (signs, alien speech). Applies from the next video you open."/>
+                            <TextBlock Text="Subtitle language" FontWeight="SemiBold" Margin="0,14,0,8"/>
+                            <Button x:Name="SubLangButton" Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Stretch" Padding="12,8" Click="SubLangButton_Click">
+                                <Grid>
+                                    <TextBlock x:Name="SubLangText"/>
+                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Border x:Name="SubLangHost" Visibility="Collapsed" Margin="0,6,0,0" CornerRadius="6" Background="#14FFFFFF" MaxHeight="240">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SubLangList"/></ScrollViewer>
+                            </Border>
+                            <Border Height="1" Background="#1FFFFFFF" Margin="0,16"/>
+                            <TextBlock Text="Placement" FontWeight="SemiBold"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <RadioButton x:Name="SubInPicture" Style="{StaticResource ChipRadio}" GroupName="subPlace" Content="Inside the picture" Click="SubPlacement_Click"/>
+                                <RadioButton x:Name="SubInBars" Style="{StaticResource ChipRadio}" GroupName="subPlace" Content="Use black bars" Click="SubPlacement_Click"/>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Inside the picture keeps subtitles on the video and sizes them to it, like Movies &amp; TV. Use black bars moves them into the empty space under wide films and sizes them to the window."/>
+
+                            <Grid Margin="0,16,0,0">
+                                <TextBlock Text="Size" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="SubSizeText" HorizontalAlignment="Right" Foreground="{StaticResource SubtleText}"/>
+                            </Grid>
+                            <local:ThinSlider x:Name="SubSizeBar" Height="28" Maximum="150" Margin="-8,0"/>
+
+                            <Grid Margin="0,8,0,0">
+                                <TextBlock Text="Height above the bottom" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="SubRaiseText" HorizontalAlignment="Right" Foreground="{StaticResource SubtleText}"/>
+                            </Grid>
+                            <local:ThinSlider x:Name="SubRaiseBar" Height="28" Maximum="40" Margin="-8,0"/>
+
+                            <TextBlock Text="Font" FontWeight="SemiBold" Margin="0,8,0,8"/>
+                            <Button x:Name="SubFontButton" Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Stretch"
+                                    Padding="12,8" Click="SubFontButton_Click">
+                                <Grid>
+                                    <TextBlock x:Name="SubFontText" FontSize="15"/>
+                                    <TextBlock x:Name="SubFontChevron" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Border x:Name="SubFontListHost" Visibility="Collapsed" Margin="0,6,0,0" CornerRadius="6"
+                                    Background="#14FFFFFF" MaxHeight="260">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="SubFontList"/>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid Margin="0,12,0,0">
+                                <TextBlock Text="Bold" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="SubBoldToggle" Style="{StaticResource ToggleSwitch}" HorizontalAlignment="Right" Click="SubBold_Click"/>
+                            </Grid>
+
+                            <TextBlock Text="Text colour" FontWeight="SemiBold" Margin="0,14,0,8"/>
+                            <WrapPanel x:Name="SubColorPanel"/>
+
+                            <TextBlock Text="Style" FontWeight="SemiBold" Margin="0,8,0,8"/>
+                            <WrapPanel>
+                                <RadioButton x:Name="SubStyleOutline" Style="{StaticResource ChipRadio}" GroupName="subStyle" Content="Outline" Tag="outline" Click="SubStyle_Click"/>
+                                <RadioButton x:Name="SubStyleShadow" Style="{StaticResource ChipRadio}" GroupName="subStyle" Content="Drop shadow" Tag="shadow" Click="SubStyle_Click"/>
+                                <RadioButton x:Name="SubStyleBox" Style="{StaticResource ChipRadio}" GroupName="subStyle" Content="Background box" Tag="box" Click="SubStyle_Click"/>
+                            </WrapPanel>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Also restyle styled subtitles" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Applies your font and colours to ASS/SSA subtitles too (common in anime), replacing their own styling. Picture-based subtitles (PGS, VobSub) can only be resized."/>
+                                </StackPanel>
+                                <CheckBox x:Name="SubOverrideToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="SubOverride_Click"/>
+                            </Grid>
+
+                            <TextBlock Text="Timing" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Content="− 0.1 s" Click="SubEarlier_Click" ToolTip="Show subtitles earlier (Z)"/>
+                                <TextBlock x:Name="SubDelayText" Text="0.0 s" MinWidth="70" TextAlignment="Center" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Content="+ 0.1 s" Click="SubLater_Click" ToolTip="Show subtitles later (X)"/>
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="8,0,0,0" Content="Reset" Click="SubDelayReset_Click"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="For subtitles that are out of sync with the speech. Saved per video."/>
+
+                            <Button Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="0,16,0,0" HorizontalAlignment="Left"
+                                    Content="Reset subtitle look to defaults" Click="SubDefaults_Click"/>
+                        </StackPanel>
+
+                        <!-- PLAYBACK -->
+                        <StackPanel x:Name="PlaybackTab" Visibility="Collapsed">
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Always on top" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Keeps the player above other windows (T). The mini player (I) is always on top."/>
+                                </StackPanel>
+                                <CheckBox x:Name="OnTopToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="OnTopToggle_Click"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Previews on the seek bar" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Shows a picture of that moment when you hover over the seek bar."/>
+                                </StackPanel>
+                                <CheckBox x:Name="PreviewToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="PreviewToggle_Click"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Play the next video automatically" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="When a video ends, the next one in the same folder starts after a short countdown, like the next episode of a show."/>
+                                </StackPanel>
+                                <CheckBox x:Name="AutoNextToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="AutoNextToggle_Click"/>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Resume where I left off" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="ResumeToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Margin="16,0,0,0"
+                                          Click="ResumeToggle_Click"/>
+                            </Grid>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Show status badges" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="The Super Resolution and audio format labels in the top-right corner."/>
+                                </StackPanel>
+                                <CheckBox x:Name="BadgesToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="BadgesToggle_Click"/>
+                            </Grid>
+                            <TextBlock Text="Speed" FontWeight="SemiBold" Margin="0,14,0,8"/>
+                            <WrapPanel x:Name="SpeedPanel"/>
+                        </StackPanel>
+
+                        <!-- ABOUT & UPDATES -->
+                        <StackPanel x:Name="AboutTab" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/Assets/MediaPlayer-256.png" Width="40" Height="40" Margin="0,0,12,0"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Media Player" FontWeight="SemiBold" FontSize="16"/>
+                                    <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Border Height="1" Background="#1FFFFFFF" Margin="0,16"/>
+                            <TextBlock Text="Updates" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" Text="Updates come from the project's page on GitHub."/>
+                            <local:ThinSlider x:Name="UpdateProgress" Height="20" Maximum="100" Margin="-8,4,-8,0"
+                                              IsHitTestVisible="False" Visibility="Collapsed"/>
+                            <Border x:Name="UpdateNotesHost" Visibility="Collapsed" Margin="0,8,0,0" CornerRadius="6"
+                                    Background="#14FFFFFF" MaxHeight="170" Padding="10,8">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <TextBlock x:Name="UpdateNotesText" TextWrapping="Wrap" FontSize="13"/>
+                                </ScrollViewer>
+                            </Border>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="UpdateInstallButton" Style="{StaticResource AccentButton}" Padding="14,6" FontSize="14"
+                                        Margin="0,0,8,0" Visibility="Collapsed" Click="UpdateInstall_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="UpdateInstallText" Text="Download and install" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="UpdateCheckButton" Style="{StaticResource SecondaryButton}" Padding="12,6"
+                                        Content="Check for updates" Click="UpdateCheck_Click"/>
+                            </WrapPanel>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Check for updates automatically" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Looks for a new version each time the app starts and lets you know. Nothing is installed without asking."/>
+                                </StackPanel>
+                                <CheckBox x:Name="AutoUpdateToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top"
+                                          Margin="16,2,0,0" Click="AutoUpdateToggle_Click"/>
+                            </Grid>
+                            <Button Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="0,16,0,0" HorizontalAlignment="Left"
+                                    Content="All versions on GitHub" Click="ReleasesPage_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Up next: shown at the end of a video when there is another one in the folder -->
+        <Border x:Name="UpNextCard" Style="{StaticResource Panel}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,24,122" Width="340" Padding="16,14" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="UP NEXT" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                <TextBlock x:Name="UpNextTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="UpNextCountdown" Style="{StaticResource Hint}" Margin="0,2,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource AccentButton}" Padding="16,7" FontSize="14" Click="UpNextPlay_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Play now" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Padding="16,7" FontSize="14" Margin="8,0,0,0" Content="Cancel" Click="UpNextCancel_Click"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Brief feedback for keyboard actions -->
+        <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,90,0,0" Opacity="0"
+                IsHitTestVisible="False" CornerRadius="8" Background="#D91C1C1C" Padding="18,10">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock x:Name="ToastText" FontSize="16" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
