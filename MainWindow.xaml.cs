@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -309,7 +309,7 @@ public partial class MainWindow : Window
         if (delta == 0) _mpv.Set("sub-delay", 0);
         else _mpv.Command("add", "sub-delay", delta);
         double shown = delta == 0 ? 0 : Math.Round(SubDelay + delta, 1);
-        _overlay?.ShowToast($"Subtitle delay {shown:+0.0;−0.0;0.0} s", "");
+        _overlay?.ShowToast($"Subtitle delay {shown:+0.0;−0.0;0.0} s", "\uE7F0");
     }
 
     static string YesNo(bool b) => b ? "yes" : "no";
@@ -495,7 +495,7 @@ public partial class MainWindow : Window
         if (name == "end-file" && ev.TryGetProperty("reason", out var reason) && reason.GetString() == "error")
         {
             var detail = ev.TryGetProperty("file_error", out var fe) ? fe.GetString() : null;
-            _overlay?.ShowToast("Couldn't play this file" + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})"), "", 4000);
+            _overlay?.ShowToast("Couldn't play this file" + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})"), "\uE783", 4000);
         }
         else if (name == "file-loaded")
         {
@@ -1062,7 +1062,7 @@ public partial class MainWindow : Window
         CurrentAudioDevice = name;
         _mpv?.Set("audio-device", name);
         var label = _audioDevices.FirstOrDefault(dv => dv.Name == name)?.Description ?? name;
-        _overlay?.ShowToast(name == "auto" ? "Sound: Windows default device" : $"Sound: {label}", "", 1800);
+        _overlay?.ShowToast(name == "auto" ? "Sound: Windows default device" : $"Sound: {label}", "\uE7F5", 1800);
         _overlay?.SetAudioDevices();
     }
 
@@ -1147,7 +1147,7 @@ public partial class MainWindow : Window
         var files = paths.Where(File.Exists).Select(Path.GetFullPath).ToList();
         if (files.Count == 0)
         {
-            if (paths.Count > 0) _overlay?.ShowToast("Couldn't find that file", "", 3000);
+            if (paths.Count > 0) _overlay?.ShowToast("Couldn't find that file", "\uE783", 3000);
             return;
         }
         if (_mpv == null)
@@ -1387,7 +1387,7 @@ public partial class MainWindow : Window
     {
         if (_mpv == null || IsIdle) return;
         _mpv.Command("seek", seconds, "relative");
-        _overlay?.ShowToast(seconds < 0 ? $"−{-seconds:0} s" : $"+{seconds:0} s", seconds < 0 ? "" : "");
+        _overlay?.ShowToast(seconds < 0 ? $"−{-seconds:0} s" : $"+{seconds:0} s", seconds < 0 ? "\uED3C" : "\uED3D");
     }
 
     public void SeekAbsolute(double seconds, bool exact)
@@ -1406,7 +1406,7 @@ public partial class MainWindow : Window
         _mpv?.Set("volume", volume);
         _overlay?.SetVolume(_volume, _muted);
         if (toast) _overlay?.ShowToast($"Volume {volume:0}", VolumeGlyph(volume, _muted));
-        if (IsBitstreaming && toast) _overlay?.ShowToast("Bitstreaming — use your receiver's volume", "", 2500);
+        if (IsBitstreaming && toast) _overlay?.ShowToast("Bitstreaming — use your receiver's volume", "\uE7F5", 2500);
     }
 
     public void ChangeVolume(double delta) => SetVolume(_volume + delta, toast: true);
@@ -1426,7 +1426,7 @@ public partial class MainWindow : Window
     }
 
     public static string VolumeGlyph(double volume, bool muted) =>
-        muted ? "" : volume <= 0 ? "" : volume < 34 ? "" : volume < 67 ? "" : "";
+        muted ? "\uE74F" : volume <= 0 ? "\uE992" : volume < 34 ? "\uE993" : volume < 67 ? "\uE994" : "\uE995";
 
     public void SelectTrack(string property, long? id) => _mpv?.Set(property, id.HasValue ? id.Value : (object)"no");
 
@@ -1447,17 +1447,17 @@ public partial class MainWindow : Window
             if (next >= list.Count)
             {
                 SelectTrack("sid", null);
-                _overlay?.ShowToast("Subtitles off", "");
+                _overlay?.ShowToast("Subtitles off", "\uE7F0");
                 return;
             }
             SelectTrack("sid", list[next].Id);
-            _overlay?.ShowToast($"Subtitles: {list[next].DisplayName}", "");
+            _overlay?.ShowToast($"Subtitles: {list[next].DisplayName}", "\uE7F0");
         }
         else
         {
             var next = list[(current + 1) % list.Count];
             SelectTrack("aid", next.Id);
-            _overlay?.ShowToast($"{next.DisplayName} · {next.AudioFormat}", "");
+            _overlay?.ShowToast($"{next.DisplayName} · {next.AudioFormat}", "\uE7F5");
         }
     }
 

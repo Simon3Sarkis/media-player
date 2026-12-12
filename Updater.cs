@@ -128,9 +128,15 @@ public static partial class Updater
     /// </summary>
     public static bool StartInstaller(string path)
     {
+        // Answer the installer's "for me only / for all users" question up front (it would otherwise
+        // pop up even in silent mode): keep whichever way this copy was installed.
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        bool allUsers = !string.IsNullOrEmpty(programFiles) &&
+                        AppContext.BaseDirectory.StartsWith(programFiles, StringComparison.OrdinalIgnoreCase);
+        var mode = allUsers ? "/ALLUSERS" : "/CURRENTUSER";
         try
         {
-            Process.Start(new ProcessStartInfo(path, "/SILENT /SP- /NOCANCEL /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1")
+            Process.Start(new ProcessStartInfo(path, $"/SILENT /SP- /NOCANCEL /NORESTART /CLOSEAPPLICATIONS {mode} /RELAUNCH=1")
             {
                 UseShellExecute = true,
             });
@@ -164,6 +170,7 @@ public static partial class Updater
         notes = notes.Replace("\r\n", "\n");
         notes = HeadingRegex().Replace(notes, "");
         notes = notes.Replace("**", "").Replace("`", "");
+        notes = ItalicRegex().Replace(notes, "$1");
         notes = LinkRegex().Replace(notes, "$1");
         notes = BulletRegex().Replace(notes, "• ");
         return notes.Trim();
@@ -172,4 +179,5 @@ public static partial class Updater
     [GeneratedRegex(@"^#+\s*", RegexOptions.Multiline)] private static partial Regex HeadingRegex();
     [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")] private static partial Regex LinkRegex();
     [GeneratedRegex(@"^\s*[-*]\s+", RegexOptions.Multiline)] private static partial Regex BulletRegex();
+    [GeneratedRegex(@"(?<![\w*])[*_]([^*_\n]+)[*_](?![\w*])")] private static partial Regex ItalicRegex();
 }

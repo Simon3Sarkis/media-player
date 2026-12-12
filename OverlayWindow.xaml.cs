@@ -183,7 +183,7 @@ public partial class OverlayWindow : Window
     public void SetPaused(bool paused)
     {
         _paused = paused;
-        PlayButton.Content = paused ? "" : "";
+        PlayButton.Content = paused ? "\uE768" : "\uE769";
         PlayButton.ToolTip = paused ? "Play (Space)" : "Pause (Space)";
         Poke();
     }
@@ -212,7 +212,7 @@ public partial class OverlayWindow : Window
     public void SetFullscreen(bool fullscreen)
     {
         _fullscreen = fullscreen;
-        FullscreenButton.Content = fullscreen ? "" : "";
+        FullscreenButton.Content = fullscreen ? "\uE73F" : "\uE740";
         FullscreenButton.ToolTip = fullscreen ? "Exit full screen (Esc)" : "Full screen (F)";
     }
 
@@ -755,7 +755,7 @@ public partial class OverlayWindow : Window
     void AddUpdateItem(ContextMenu menu)
     {
         if (_update == null) return;
-        menu.Items.Add(Item($"Update to version {_update.VersionText}", ShowAbout, ""));
+        menu.Items.Add(Item($"Update to version {_update.VersionText}", ShowAbout, "\uE896"));
     }
 
     // ------------------------------------------------------------------ chapters
@@ -1037,7 +1037,7 @@ public partial class OverlayWindow : Window
     {
         if (_updateBusy) return;
         ShowUpdate(update);
-        ShowToast($"Media Player {update.VersionText} is available. To install it, open the ··· menu.", "", 6000);
+        ShowToast($"Media Player {update.VersionText} is available. Install it from Settings › About.", "\uE896", 6000);
     }
 
     /// <summary>Opens Settings on the About tab.</summary>
@@ -1107,7 +1107,7 @@ public partial class OverlayWindow : Window
                 return;
             }
             closing = true;
-            ShowToast("Installing the update…", "", 4000);
+            ShowToast("Installing the update…", "\uE896", 4000);
             _player.Close(); // saves where you are, so the new version carries on from here
         }
         catch (Exception ex)
@@ -1153,7 +1153,7 @@ public partial class OverlayWindow : Window
         SubStyleShadow.IsChecked = s.SubStyle == "shadow";
         SubStyleBox.IsChecked = s.SubStyle == "box";
         foreach (var (name, check) in _fontChecks)
-            check.Text = string.Equals(name, s.SubFont, StringComparison.OrdinalIgnoreCase) ? "" : "";
+            check.Text = string.Equals(name, s.SubFont, StringComparison.OrdinalIgnoreCase) ? "\uE73E" : "";
         UpdateSubLabels();
         SetSubDelay(_player.SubDelay);
     }
@@ -1208,7 +1208,7 @@ public partial class OverlayWindow : Window
         bool show = SubFontListHost.Visibility != Visibility.Visible;
         if (show && SubFontList.Children.Count == 0) BuildFontList();
         SubFontListHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        SubFontChevron.Text = show ? "" : "";
+        SubFontChevron.Text = show ? "\uE70E" : "\uE70D";
         if (show && _fontChecks.TryGetValue(_player.Settings.SubFont, out var check)
                  && VisualTreeHelper.GetParent(check) is FrameworkElement row)
             Dispatcher.InvokeAsync(row.BringIntoView, DispatcherPriority.Loaded);
@@ -1233,7 +1233,7 @@ public partial class OverlayWindow : Window
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             var check = new TextBlock
             {
-                Text = string.Equals(name, _player.Settings.SubFont, StringComparison.OrdinalIgnoreCase) ? "" : "",
+                Text = string.Equals(name, _player.Settings.SubFont, StringComparison.OrdinalIgnoreCase) ? "\uE73E" : "",
                 FontFamily = (FontFamily)FindResource("IconFont"),
                 Foreground = (Brush)FindResource("AccentBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1257,7 +1257,7 @@ public partial class OverlayWindow : Window
                 _player.ApplySubtitleSettings();
                 RefreshSubtitleControls();
                 SubFontListHost.Visibility = Visibility.Collapsed;
-                SubFontChevron.Text = "";
+                SubFontChevron.Text = "\uE70D";
             };
             SubFontList.Children.Add(button);
         }
@@ -1313,7 +1313,7 @@ public partial class OverlayWindow : Window
         {
             ClosePanels();
             _player.AddSubtitleFile();
-        }, "");
+        }, "\uE710");
 
         AddHeader("SOUND OUTPUT");
         RebuildAudioDevices(TracksList);
@@ -1341,7 +1341,7 @@ public partial class OverlayWindow : Window
 
         var mark = new TextBlock
         {
-            Text = glyph ?? (selected ? "" : ""),
+            Text = glyph ?? (selected ? "\uE73E" : ""),
             FontFamily = (FontFamily)FindResource("IconFont"),
             Foreground = (Brush)FindResource("AccentBrush"),
             VerticalAlignment = VerticalAlignment.Center,
