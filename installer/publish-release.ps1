@@ -15,8 +15,8 @@ $root = Split-Path $PSScriptRoot -Parent
 $version = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
 $tag = "v$version"
 
-gh release view $tag *> $null
-if ($LASTEXITCODE -eq 0) { throw "$tag is already published. Raise <Version> in ReelPlayer.csproj first." }
+$published = gh release list --limit 1000 --json tagName --jq '.[].tagName'
+if ($published -contains $tag) { throw "$tag is already published. Raise <Version> in ReelPlayer.csproj first." }
 if (git -C $root status --porcelain) { throw "There are uncommitted changes. Commit them first, so the release matches the code." }
 
 & (Join-Path $PSScriptRoot "build-installer.ps1")
