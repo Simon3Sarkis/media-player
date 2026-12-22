@@ -77,14 +77,20 @@ public partial class OverlayWindow : Window
             var p = e.GetPosition(this);
             if (p == _lastMouse) return;
             _lastMouse = p;
-            Poke();
+            bool onWindowControls = _fullscreen && p.Y <= 40 && p.X >= ActualWidth - 150;
+            WindowControls.Visibility = onWindowControls ? Visibility.Visible : Visibility.Collapsed;
+            if (!onWindowControls) Poke();
         };
         PreviewMouseDown += (_, _) =>
         {
             _player.ActivateIfNeeded();
             Poke();
         };
-        MouseLeave += (_, _) => _lastMouse = new Point(double.NaN, double.NaN);
+        MouseLeave += (_, _) =>
+        {
+            _lastMouse = new Point(double.NaN, double.NaN);
+            WindowControls.Visibility = Visibility.Collapsed;
+        };
         MouseWheel += OnWheel;
         DragOver += OnDragOver;
         Drop += OnDrop;
@@ -124,12 +130,6 @@ public partial class OverlayWindow : Window
             };
             SubColorPanel.Children.Add(rb);
         }
-        SubSizeBar.UserChanged += (v, final) =>
-        {
-            _player.Settings.SubScale = Math.Round(0.5 + v / 100, 2);
-            UpdateSubLabels();
-            _player.ApplySubtitleSettings(save: final);
-        };
         SubRaiseBar.UserChanged += (v, final) =>
         {
             _player.Settings.SubRaise = Math.Round(v);
@@ -212,6 +212,7 @@ public partial class OverlayWindow : Window
     public void SetFullscreen(bool fullscreen)
     {
         _fullscreen = fullscreen;
+        if (!fullscreen) WindowControls.Visibility = Visibility.Collapsed;
         FullscreenButton.Content = fullscreen ? "\uE73F" : "\uE740";
         FullscreenButton.ToolTip = fullscreen ? "Exit full screen (Esc)" : "Full screen (F)";
     }
@@ -480,6 +481,9 @@ public partial class OverlayWindow : Window
         Poke();
     }
     void Fullscreen_Click(object sender, RoutedEventArgs e) => _player.ToggleFullscreen();
+    void WindowMinimize_Click(object sender, RoutedEventArgs e) => _player.WindowState = System.Windows.WindowState.Minimized;
+    void WindowRestore_Click(object sender, RoutedEventArgs e) => _player.ToggleFullscreen();
+    void WindowClose_Click(object sender, RoutedEventArgs e) => _player.Close();
 
     bool _showingChapters; // the left panel lists either audio/subtitles or chapters
 
@@ -820,6 +824,7 @@ public partial class OverlayWindow : Window
         ClosePanels();
         if (!show) return;
         var s = _player.Settings;
+        VlcColorsToggle.IsChecked = s.VlcStyleColors;
         VsrToggle.IsChecked = s.SuperResolution;
         HdrToggle.IsChecked = s.RtxHdr;
         PassthroughToggle.IsChecked = s.Passthrough;
@@ -848,6 +853,12 @@ public partial class OverlayWindow : Window
         VolumeFlyout.Visibility = Visibility.Collapsed;
         if (any) Poke();
         return any;
+    }
+
+    void VlcColorsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _player.Settings.VlcStyleColors = VlcColorsToggle.IsChecked == true;
+        _player.ApplyColorSettings();
     }
 
     void VsrToggle_Click(object sender, RoutedEventArgs e)
@@ -1141,7 +1152,7 @@ public partial class OverlayWindow : Window
         var s = _player.Settings;
         SubInPicture.IsChecked = s.SubInPicture;
         SubInBars.IsChecked = !s.SubInPicture;
-        SubSizeBar.Value = (s.SubScale - 0.5) * 100;
+        SubSizeCombo.Text = s.SubFontSizePt.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         SubRaiseBar.Value = s.SubRaise;
         SubFontText.Text = s.SubFont;
         SubFontText.FontFamily = new FontFamily(s.SubFont);
@@ -1161,8 +1172,35 @@ public partial class OverlayWindow : Window
     void UpdateSubLabels()
     {
         var s = _player.Settings;
-        SubSizeText.Text = $"{s.SubScale * 100:0}%";
         SubRaiseText.Text = s.SubRaise <= 0 ? "Default" : $"+{s.SubRaise:0}%";
+    }
+
+    void SubSizeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!SubSizeCombo.IsDropDownOpen || SubSizeCombo.SelectedItem is not ComboBoxItem item) return;
+        SubSizeCombo.Text = (string)item.Content;
+        ApplySubFontSize();
+    }
+
+    void SubSizeCombo_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => ApplySubFontSize();
+
+    void SubSizeCombo_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ApplySubFontSize();
+        e.Handled = true;
+    }
+
+    void ApplySubFontSize()
+    {
+        if (!double.TryParse(SubSizeCombo.Text, System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.CurrentCulture, out var points)
+            || !double.IsFinite(points) || points < 1 || points > 200)
+            return;
+
+        _player.Settings.SubFontSizePt = points;
+        _player.Settings.SubScale = points / 10;
+        _player.ApplySubtitleSettings();
     }
 
     public void SetSubDelay(double seconds) =>

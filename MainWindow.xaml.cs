@@ -195,6 +195,9 @@ public partial class MainWindow : Window
             "--vo=gpu-next", "--gpu-api=d3d11", "--gpu-context=d3d11",
             "--hwdec=" + HwdecMode(),
             "--target-colorspace-hint=" + (Settings.RtxHdr ? "yes" : "auto"),
+            "--gamma=" + (Settings.VlcStyleColors ? "-10" : "0"),
+            "--brightness=" + (Settings.VlcStyleColors ? "-3" : "0"),
+            "--saturation=" + (Settings.VlcStyleColors ? "-3" : "0"),
             "--sub-auto=fuzzy",
             "--volume-max=100",
             "--volume=" + _volume.ToString(CultureInfo.InvariantCulture),
@@ -553,6 +556,15 @@ public partial class MainWindow : Window
         _mpv.Set("hwdec", HwdecMode());
         _mpv.Set("target-colorspace-hint", Settings.RtxHdr ? "yes" : "auto");
         UpdateVideoFilter();
+    }
+
+    public void ApplyColorSettings()
+    {
+        Settings.Save();
+        if (_mpv == null) return;
+        _mpv.Set("gamma", Settings.VlcStyleColors ? -10 : 0);
+        _mpv.Set("brightness", Settings.VlcStyleColors ? -3 : 0);
+        _mpv.Set("saturation", Settings.VlcStyleColors ? -3 : 0);
     }
 
     public void RefreshStatusChips()

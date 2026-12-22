@@ -7,6 +7,56 @@
         AllowDrop="True" Focusable="False"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="White"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#40FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#66FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#E81123"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#C50F1F"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid x:Name="Root">
 
         <!-- Catches clicks on the video itself -->
@@ -60,6 +110,14 @@
                     </LinearGradientBrush>
                 </Border.Background>
             </Border>
+            <Border VerticalAlignment="Bottom" Height="150" IsHitTestVisible="False">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0"/>
+                        <GradientStop Color="#66000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
             <!-- Title and status chips -->
             <Grid VerticalAlignment="Top" Margin="28,20,24,0" IsHitTestVisible="False">
                 <Grid.ColumnDefinitions>
@@ -88,8 +146,8 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Transport controls: Movies & TV style black bar -->
-            <Grid x:Name="BottomBar" VerticalAlignment="Bottom" Background="Black">
+            <!-- Transport controls sit over the picture with a subtle fade for contrast. -->
+            <Grid x:Name="BottomBar" VerticalAlignment="Bottom" Background="Transparent">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -151,6 +209,22 @@
             </Grid>
         </Grid>
 
+        <!-- Full-screen window controls appear when the pointer reaches the top-right corner. -->
+        <Border x:Name="WindowControls" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Background="#66000000" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource CaptionButton}" ToolTip="Minimize" Click="WindowMinimize_Click">
+                    <TextBlock Text="&#xE921;"/>
+                </Button>
+                <Button Style="{StaticResource CaptionButton}" ToolTip="Exit full screen" Click="WindowRestore_Click">
+                    <TextBlock Text="&#xE923;"/>
+                </Button>
+                <Button Style="{StaticResource CaptionCloseButton}" ToolTip="Close" Click="WindowClose_Click">
+                    <TextBlock Text="&#xE8BB;"/>
+                </Button>
+            </StackPanel>
+        </Border>
+
         <!-- Volume flyout, above the volume button -->
         <Border x:Name="VolumeFlyout" Style="{StaticResource Panel}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                 Margin="12,0,0,118" Visibility="Collapsed">
@@ -185,6 +259,17 @@
 
                         <!-- VIDEO -->
                         <StackPanel x:Name="VideoTab">
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="VLC-style colors" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Applies a slightly darker color preset inspired by VLC. Turn off to restore default colors. Appearance depends on your display and HDR settings."/>
+                                </StackPanel>
+                                <CheckBox x:Name="VlcColorsToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Top" Margin="16,2,0,0" Click="VlcColorsToggle_Click"/>
+                            </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -311,10 +396,21 @@
                                        Text="Inside the picture keeps subtitles on the video and sizes them to it, like Movies &amp; TV. Use black bars moves them into the empty space under wide films and sizes them to the window."/>
 
                             <Grid Margin="0,16,0,0">
-                                <TextBlock Text="Size" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="SubSizeText" HorizontalAlignment="Right" Foreground="{StaticResource SubtleText}"/>
+                                <TextBlock Text="Font size" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="SubSizeCombo" Width="100" HorizontalAlignment="Right"
+                                          IsEditable="True" IsTextSearchEnabled="False"
+                                          SelectionChanged="SubSizeCombo_SelectionChanged"
+                                          LostKeyboardFocus="SubSizeCombo_LostKeyboardFocus"
+                                          KeyDown="SubSizeCombo_KeyDown">
+                                    <ComboBoxItem Content="8"/><ComboBoxItem Content="9"/><ComboBoxItem Content="10"/>
+                                    <ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="14"/>
+                                    <ComboBoxItem Content="16"/><ComboBoxItem Content="18"/><ComboBoxItem Content="20"/>
+                                    <ComboBoxItem Content="22"/><ComboBoxItem Content="24"/><ComboBoxItem Content="26"/>
+                                    <ComboBoxItem Content="28"/><ComboBoxItem Content="36"/><ComboBoxItem Content="48"/>
+                                    <ComboBoxItem Content="72"/>
+                                </ComboBox>
                             </Grid>
-                            <local:ThinSlider x:Name="SubSizeBar" Height="28" Maximum="150" Margin="-8,0"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Choose a Word-style point size, or type a custom value (1–200 pt)."/>
 
                             <Grid Margin="0,8,0,0">
                                 <TextBlock Text="Height above the bottom" FontWeight="SemiBold"/>

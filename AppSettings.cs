@@ -7,6 +7,7 @@ public sealed class AppSettings
 {
     public bool SuperResolution { get; set; } = GpuInfo.HasNvidiaRtx;
     public bool RtxHdr { get; set; }
+    public bool VlcStyleColors { get; set; }
     public bool Passthrough { get; set; }
     public bool ResumePlayback { get; set; } = true;
     public double Volume { get; set; } = 100;
@@ -50,6 +51,9 @@ public sealed class AppSettings
 
     // Subtitles
     public bool SubInPicture { get; set; } = true;
+    /// <summary>Subtitle size shown in the settings UI; 10 pt preserves the former 100% default.</summary>
+    public double SubFontSizePt { get; set; } = 10;
+    /// <summary>mpv scale retained for compatibility with existing settings files.</summary>
     public double SubScale { get; set; } = 1.0;
     public double SubRaise { get; set; }
     public string SubFont { get; set; } = DefaultSubFont;
@@ -64,6 +68,7 @@ public sealed class AppSettings
     {
         var d = new AppSettings();
         SubInPicture = d.SubInPicture;
+        SubFontSizePt = d.SubFontSizePt;
         SubScale = d.SubScale;
         SubRaise = d.SubRaise;
         SubFont = d.SubFont;
@@ -86,7 +91,19 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            {
+                var json = File.ReadAllText(FilePath);
+                var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                using var document = JsonDocument.Parse(json);
+                bool hasPointSize = document.RootElement.TryGetProperty(nameof(SubFontSizePt), out _)
+                    || document.RootElement.TryGetProperty("subFontSizePt", out _);
+                if (!hasPointSize)
+                    settings.SubFontSizePt = settings.SubScale * 10;
+                if (!double.IsFinite(settings.SubFontSizePt)) settings.SubFontSizePt = 10;
+                settings.SubFontSizePt = Math.Clamp(settings.SubFontSizePt, 1, 200);
+                settings.SubScale = settings.SubFontSizePt / 10;
+                return settings;
+            }
         }
         catch (Exception)
         {
@@ -97,6 +114,7 @@ public sealed class AppSettings
 
     public void Save()
     {
+        SubScale = SubFontSizePt / 10;
         try
         {
             Directory.CreateDirectory(Folder);
